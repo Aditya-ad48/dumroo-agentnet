@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+agentnet.db
+STOP
+.env
+.DS_Store
