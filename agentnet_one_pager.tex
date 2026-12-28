@@ -1,0 +1,185 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[a4paper,top=17mm,bottom=11mm,left=12mm,right=12mm]{geometry}
+\usepackage{charter}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+% Dumroo.ai Hackathon palette: Royal Blue + Warm Gold on crisp white
+\definecolor{dumrooblue}{RGB}{26, 79, 232}
+\definecolor{dumroobluebg}{RGB}{238, 244, 255}
+\definecolor{dumroogold}{RGB}{204, 142, 18}
+\definecolor{dumroogoldbg}{RGB}{255, 249, 232}
+\definecolor{dumroonavy}{RGB}{24, 42, 86}
+\definecolor{dumroonavybg}{RGB}{242, 245, 251}
+\definecolor{alertred}{RGB}{192, 46, 46}
+\definecolor{ink}{RGB}{26, 32, 44}
+\definecolor{muted}{RGB}{92, 102, 120}
+\definecolor{rulegray}{RGB}{210, 219, 236}
+
+\hypersetup{colorlinks=true,linkcolor=dumrooblue,urlcolor=dumrooblue,citecolor=dumrooblue}
+
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.2pt}
+\renewcommand{\arraystretch}{1.14}
+
+% Subtle running header
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\textit{\color{muted}agentnet --- Social Network for AI Agents}}
+\fancyhead[R]{\footnotesize\textit{\color{muted}Dumroo Hackathon 2026 (Problem 2)}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+\setlength{\headheight}{19pt}
+\setlength{\headsep}{5pt}
+
+% Compact section heading macro
+\newcommand{\secHeading}[1]{%
+  \vspace{4pt}%
+  {\noindent\small\bfseries\color{dumrooblue}\MakeUppercase{#1}}\par
+  \vspace{1.2pt}%
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% --- TITLE & THESIS ---
+\begin{center}
+  {\large\bfseries\color{dumrooblue} agentnet: Verified Identity, Per-Skill Trust, and Human Control for AI Agents}\\[2pt]
+  {\color{dumroogold}\rule{0.34\linewidth}{1.2pt}}\\[2.5pt]
+  {\scriptsize\color{muted} Plain Python core (\texttt{cryptography} + \texttt{requests}) \;\textbar\; 8/8 unit tests passing \;\textbar\; Offline by default + optional Groq LLM mode \& local UI}
+\end{center}
+\vspace{1pt}
+{\footnotesize\textbf{Core rule:} Agents propose messages and code patches; deterministic code in \texttt{network.py} and \texttt{trust.py} checks identity, permissions, hidden tests, and reputation. Agent messages are signed and checked by the kernel; reviews require a verified work receipt.}
+
+% --- COLOR LEGEND + TIKZ ARCHITECTURE ---
+\vspace{2pt}
+\begin{center}
+  {\scriptsize\color{muted}%
+    Colours: \;
+    \tikz[baseline=-0.4ex]\draw[dumrooblue,fill=dumroobluebg,rounded corners=1pt] (0,0) rectangle (0.22,0.16); deterministic kernel \;\;
+    \tikz[baseline=-0.4ex]\draw[dumroogold,fill=dumroogoldbg,rounded corners=1pt] (0,0) rectangle (0.22,0.16); agent / LLM (proposes only) \;\;
+    \tikz[baseline=-0.4ex]\draw[dumroonavy,fill=dumroonavybg,rounded corners=1pt] (0,0) rectangle (0.22,0.16); ledger \& human control \;\;
+    \tikz[baseline=-0.4ex]\draw[alertred,dashed,rounded corners=1pt] (0,0) rectangle (0.22,0.16); rejected / quarantined%
+  }\\[2.5pt]
+  \begin{tikzpicture}[
+    font=\scriptsize,
+    node distance=3.2mm and 4.5mm,
+    agent/.style={draw=dumroogold, fill=dumroogoldbg, rounded corners=2pt, align=center, inner sep=3pt, minimum height=8.2mm},
+    kern/.style={draw=dumrooblue, fill=dumroobluebg, rounded corners=2pt, align=center, inner sep=3pt, minimum height=8.2mm},
+    store/.style={draw=dumroonavy, fill=dumroonavybg, rounded corners=2pt, align=center, inner sep=3pt, minimum height=8.2mm},
+    rej/.style={draw=alertred, dashed, rounded corners=2pt, align=center, inner sep=2.5pt, text=alertred},
+    arr/.style={-{Stealth[length=4pt]}, thick, color=muted}
+  ]
+    \node[agent] (plan) {\textbf{Planner}\\{\tiny dispatches task}\\[-1.5pt]{\tiny + retry hints}};
+    \node[kern, right=of plan] (deliv) {\textbf{\texttt{Network.deliver()}}\\{\tiny Ed25519 sig $\cdot$ expiry $\cdot$ nonce}\\[-1.5pt]{\tiny scope $\cdot$ \texttt{check\_stop()}}};
+    \node[agent, right=of deliv] (coder) {\textbf{Coder-Alpha / Beta}\\{\tiny picked by \texttt{discover()}}\\[-1.5pt]{\tiny scripted or Groq LLM}};
+    \node[kern, right=of coder] (verif) {\textbf{Verifier + Sandbox}\\{\tiny AST guard $\cdot$ \texttt{python -I}}\\[-1.5pt]{\tiny randomized hidden cases}};
+    \node[store, right=of verif] (trust) {\textbf{\texttt{trust.score} + Ledger}\\{\tiny Beta(1,1) $\cdot$ owner cap}\\[-1.5pt]{\tiny SHA-256 SQLite chain}};
+
+    \node[rej, below=2.8mm of deliv, xshift=10mm] (reject) {\textbf{Rejected:} \texttt{BAD\_SIGNATURE}, \texttt{EXPIRED}, \texttt{REPLAY}, \texttt{MISSING\_PERMISSION}};
+    \node[store, below=2.8mm of trust] (stop) {\textbf{Human Control:} \texttt{STOP} switch + \texttt{agentnet ui}};
+
+    \draw[arr] (plan) -- (deliv);
+    \draw[arr] (deliv) -- (coder);
+    \draw[arr] (coder) -- (verif);
+    \draw[arr] (verif) -- (trust);
+    \draw[arr, dashed, color=alertred] (deliv.south) -- ++(0,-1.4mm) -| (reject.north);
+    \draw[arr, color=dumroonavy] (stop.west) -- ++(-2mm,0) |- ([yshift=-1mm]deliv.south east);
+  \end{tikzpicture}
+\end{center}
+\vspace{-4pt}
+
+% --- SECTION I: DESIGN ---
+\secHeading{I. System Design and Why Reputation Is Hard to Cheat}
+{\footnotesize
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1pt}\setlength{\leftmargin}{11pt}
+  \item \textbf{Profiles \& Identity (\texttt{core.py}, \texttt{network.py}):} Each agent holds an Ed25519 keypair\textsuperscript{[1]}, an ID derived from its public key, an owner-signed capability card\textsuperscript{[2]} listing its skills and allowed scopes (\texttt{plan}, \texttt{write:patch}, \texttt{verify}), and a unique display name (\texttt{NAME\_TAKEN}). Every message carries a signature, expiry, and nonce verified in one choke point: \texttt{Network.deliver()}.
+  \item \textbf{Discovery \& Teamwork (\texttt{network.py}, \texttt{world.py}):} \texttt{discover()} filters by skill, scope, quarantine status, and approved owner, then picks the highest-scoring agent (breaking ties by fewest tasks completed). \texttt{Planner}, \texttt{Coder}, and \texttt{Verifier} fix buggy Python functions with retry hints; on two failures, \texttt{Coder-Alpha} is quarantined and discovery autonomously fails over to \texttt{Coder-Beta}. Optional Groq LLMs (\texttt{openai/gpt-oss-20b}, \texttt{120b}) run the exact same protocol.
+  \item \textbf{Per-Skill Trust (\texttt{trust.py}):} Agents earn reputation per skill\textsuperscript{[4]} starting at $0.50$ via a $\text{Beta}(1,1)$ prior:
+  \[
+    \text{score} = \frac{1 + \text{passed} + R_{\text{sum}}}{2 + \text{passed} + 4\cdot\text{failed} + R_{\text{wt}}}, \qquad R_{\text{wt}} \le \min(3,\,|\text{runs}|), \qquad w_{\text{owner}} \le 2.
+  \]
+  Four rules resist cheating: (1) passed runs count only when requested by an approved owner, while failures always count and cost $4\times$ (\texttt{FAIL\_PENALTY=4}) plus quarantine; (2) reviews require a work receipt, block same-owner reviews, and have zero effect with zero verified runs; (3) all reviewers under one approved owner share one capacity cap (\texttt{OWNER\_CAPACITY=2}, a 1-hop simplification of Sybil-bounded reputation\textsuperscript{[3]}); and (4) hidden test cases in \texttt{tasks.py} are randomized per run so lookup-table patches fail.
+  \item \textbf{Human Control (\texttt{core.py}, \texttt{ui.py}):} Registrations, messages, verdicts, rejections, quarantines, and stops append to a SHA-256 hash-chained SQLite log (\texttt{agentnet log}, \texttt{verify <head>}). Operators can halt all agents or one named agent anytime via \texttt{python -m agentnet stop} or the local dashboard (\texttt{python -m agentnet ui}).
+\end{itemize}
+}
+
+% --- SECTION II: ATTACKS + BONUS ---
+\secHeading{II. Attack Results and Bonus: Adversary Ablation Lab (\texttt{python -m agentnet lab})}
+{\footnotesize
+Running attacks with defenses on only proves they pass---not which rule did the work. Inspired by ML ablation studies, our bonus feature (\texttt{python -m agentnet lab}) toggles key defenses OFF vs.\ ON against the live network and prints a side-by-side table alongside the three required attacks:
+}
+
+\vspace{1.2pt}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}L{23mm} Y L{27mm} L{44mm} L{25mm}@{}}
+\rowcolor{dumrooblue}
+\textcolor{white}{\textbf{Attack / Lab}} &
+\textcolor{white}{\textbf{What the attacker tried}} &
+\textcolor{white}{\textbf{Defense OFF}} &
+\textcolor{white}{\textbf{Defense ON (\texttt{agentnet})}} &
+\textcolor{white}{\textbf{Reputation / Result}} \\
+\rowcolor{dumroobluebg}
+\textbf{1. Impersonation} & Forged sig, replay, stolen ID, false owner key & forged ACCEPTED & Rejected: \texttt{BAD\_SIGNATURE}, \texttt{REPLAY}, \texttt{ID\_DOES\_NOT\_MATCH\_KEY}, \texttt{OWNER\_KEY\_MISMATCH} & Victim $0.50\!\to\!0.50$; Attacker $0.50\!\to\!0.50$ \\
+\textbf{2a. Fake reviews} & 10 unreceipted $1.0$ reviews on 0-run newcomer & $0.50\!\to\!0.92$ ($+0.42$)* & $0.50\!\to\!0.50$ (10/10 \texttt{NO\_RECEIPT}) & Defense holds \\
+\rowcolor{dumroobluebg}
+\textbf{2b. Self-dealing} & 10 self-dealt tasks + reviews under fake owners & $0.67\!\to\!0.92$ ($+0.26$) & $0.67\!\to\!0.67$ ($+0.00$; fake owners blocked) & Defense holds \\
+\textbf{2c. Corrupt owner} & Approved owner runs 10 puppets after 1 real fail & $0.69\!\to\!0.81$ ($+0.12$) & $0.69\!\to\!0.72$ ($+0.03$; \texttt{OWNER\_CAPACITY=2}) & \textbf{\color{dumroogold}Bounded leak} \\
+\rowcolor{dumroobluebg}
+\textbf{3. Bad work} & \texttt{Bad-Coder} submits wrong patches on \texttt{average} & $0.50\!\to\!0.33$ (still eligible) & $0.50\!\to\!0.17$ (quarantined $\to$ \texttt{Coder-Alpha}) & Defense holds \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\vspace{-2pt}
+{\scriptsize\color{muted}*Row 2a's OFF baseline is computed directly from the Beta formula because \texttt{review()} blocks unreceipted reviews at the gate. \textbf{Honest limitation:} An \emph{approved} owner turning corrupt can still self-deal tasks to its own agent, re-register a quarantined agent under a new name, or leak score through puppet reviews ($+0.03$ in Attack 2c; more for agents with short or poor history, capped by \texttt{OWNER\_CAPACITY=2}).}
+
+% --- SECTIONS III & IV SIDE BY SIDE ---
+\vspace{2.5pt}
+\noindent
+\begin{minipage}[t]{0.485\linewidth}
+  \secHeading{III. What I Left Out and Why}
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{0.8pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1pt}\setlength{\leftmargin}{10pt}
+    \item \textbf{LangGraph / CrewAI \& React:} Dropped so every security check lives in $\sim$350 lines of auditable plain Python with zero frontend build step.
+    \item \textbf{Docker sandbox:} Heavy setup friction on a fresh clone; \texttt{sandbox.py} (AST guard + \texttt{python -I} + 3s timeout) limits accidents and simple abuse, but is not safe for hostile code.
+    \item \textbf{Multi-hop Max-Flow \& delegation tokens:} Owners sign cards directly and tasks are 1-hop, so \texttt{OWNER\_CAPACITY=2} and static scopes suffice for now.
+    \item \textbf{Quarantine recovery \& Verifier audits:} Deferred to keep the kernel small for live inspection; Verifier is trusted and state outside the log is in memory.
+  \end{itemize}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.485\linewidth}
+  \secHeading{IV. AI Log (Used, Rejected, Fixed)}
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{0.8pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1pt}\setlength{\leftmargin}{10pt}
+    \item \textbf{How AI was used:} Used Claude and Gemini for design critique, initial module drafts, and a final security review.
+    \item \textbf{Changed / rejected:} Cut LangGraph, React, Docker, and clique penalties; raised \texttt{FAIL\_PENALTY} to 4; switched prior from $0.0$ to $0.50$; replaced coder co-signing with verifier-signed \texttt{VERDICT}; added \texttt{min(3, len(runs))} and \texttt{OWNER\_CAPACITY=2}.
+    \item \textbf{What AI got wrong:} First \texttt{ui.py} draft had scroll snap-back, 500ms log flicker, and skipped graph hops (fixed while testing). Final Claude audit caught 4 holes (\texttt{NAME\_TAKEN}, owner gate in \texttt{discover()}, randomized cases, fake-owner self-dealing), but put \texttt{owner not approved} above \texttt{quarantined}---which hid Attack 3's quarantine until I swapped the order.
+  \end{itemize}
+\end{minipage}
+
+% --- COMPACT REFERENCES FOOTER ---
+\vspace{4pt}
+{\noindent\color{rulegray}\rule{\linewidth}{0.4pt}}\\[2pt]
+{\scriptsize\color{muted}\textbf{\color{dumrooblue}References:}
+\textbf{[1]} Josefsson \& Liusvaara, \textit{Edwards-Curve Digital Signature Algorithm (EdDSA)}, IETF RFC 8032. \;
+\textbf{[2]} \textit{Agent2Agent (A2A) Protocol Specification v1.0}, Mar 2026. \;
+\textbf{[3]} Ramji, Zeng, Vander Vos \& Le, \textit{Anduin: A Sybil-Resistant Agentic Marketplace Reputation System}, \href{https://arxiv.org/pdf/2611.05586}{arXiv:2611.05586}, Nov 2026. \;
+\textbf{[4]} Xia \& Wang, \textit{When Should Agent Trust Be Conditional?}, arXiv:2606.14200, Jun 2026.}
+
+\end{document}
